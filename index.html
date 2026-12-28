@@ -205,6 +205,20 @@ let engine;
 }
 
 /* tabuleiro */
+const xy = s => { const x = s.charCodeAt(0) - 97, y = 8 - s[1]; return S.flip ? [7.5 - x, 7.5 - y] : [x + .5, y + .5]; };
+const arrow = (u, col) => {
+  const [x1, y1] = xy(u.slice(0, 2)), [x2, y2] = xy(u.slice(2, 4)), L = Math.hypot(x2 - x1, y2 - y1), a = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  return `<path transform="translate(${x1} ${y1}) rotate(${a})" d="M.2-.09H${L - .42}V-.27L${L - .05} 0L${L - .42} .27V.09H.2z" fill="${col}" stroke="#2b081c" stroke-width=".03" opacity=".88"/>`;
+};
+// Anotações do jogador (botão direito), guardadas por posição: "e2e4" é seta, "e4" é casa marcada
+const notes = new Map(), NOTE = '#ff9a2e';
+let sketch = null;
+const arrowSvg = () => {
+  const mine = [...(notes.get(fenAt(S.ply)) ?? []), ...(sketch?.to && sketch.to !== sketch.from ? [sketch.from + sketch.to] : [])];
+  return mine.filter(n => n.length < 4).map(n => { const [x, y] = xy(n); return `<circle cx="${x}" cy="${y}" r=".44" fill="none" stroke="${NOTE}" stroke-width=".08" opacity=".95"/>`; }).join('')
+    + S.arrows.map(([u, col]) => arrow(u, col)).join('') + mine.filter(n => n.length === 4).map(n => arrow(n, NOTE)).join('');
+};
+const redrawArrows = () => { $('arrows').innerHTML = arrowSvg(); };
 let drawnPly = 0;
 function draw(anim) {
   const fen = fenAt(S.ply), pos = new Chess(fen), last = S.ply ? hist[S.ply - 1] : null;
@@ -219,11 +233,7 @@ function draw(anim) {
     const c = [(x + y) % 2 && 'd', last && (s === last.from || s === last.to) && 'last', s === chk && 'chk', s === S.sel && 'sel', to.includes(s) && 'to', p && 'has'].filter(Boolean).join(' ');
     h += `<button data-s="${s}" class="${c}" aria-label="${s}${p ? ', ' + NAMES[p.type].slice(2) + (p.color === 'w' ? ' branco' : ' preto') : ''}">${x ? '' : `<small class="r">${r}</small>`}${y < 7 ? '' : `<small class="f">${f}</small>`}${p ? pc(p.color + p.type) : ''}</button>`;
   }));
-  const xy = s => { const x = files.indexOf(s[0]), y = ranks.indexOf(s[1]); return [x + .5, y + .5]; };
-  h += `<svg id="arrows" viewBox="0 0 8 8">` + S.arrows.map(([u, col]) => {
-    const [x1, y1] = xy(u.slice(0, 2)), [x2, y2] = xy(u.slice(2, 4)), L = Math.hypot(x2 - x1, y2 - y1), a = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
-    return `<path transform="translate(${x1} ${y1}) rotate(${a})" d="M.2-.09H${L - .42}V-.27L${L - .05} 0L${L - .42} .27V.09H.2z" fill="${col}" stroke="#2b081c" stroke-width=".03" opacity=".88"/>`;
-  }).join('') + '</svg>';
+  h += `<svg id="arrows" viewBox="0 0 8 8">${arrowSvg()}</svg>`;
   const mk = S.mode === 'review' && S.marks?.[S.ply - 1];
   if (mk && last) { const [x, y] = xy(last.to); h += `<div id="badge" style="left:${(x + .5) * 12.5}%;top:${(y - .5) * 12.5}%;background:var(--${mk.kind});${x > 7 ? 'transform:translate(-100%,0);' : ''}${y < 1 ? 'margin-top:12px' : ''}">${KINDS[mk.kind][1]}</div>`; }
   if (S.promo) h += `<div id="promo">${['q', 'r', 'b', 'n'].map(t => `<button data-p="${t}" aria-label="Promover: ${NAMES[t].slice(2)}">${pc(S.me + t)}</button>`).join('')}</div>`;
@@ -277,7 +287,7 @@ function moveList() {
 
 /* jogar */
 function begin(fen) {
-  S.tok++; S.game = fen ? new Chess(fen) : new Chess();
+  S.tok++; notes.clear(); S.game = fen ? new Chess(fen) : new Chess();
   if (!fen) S.me = S.pick === 'r' ? (Math.random() < .5 ? 'w' : 'b') : S.pick;
   const bot = `${botFor(S.rating)[1]} (${eloText(S.rating)})`, d = new Date(), z = x => String(x).padStart(2, '0');
   S.game.setHeader('Event', 'Chess'); S.game.setHeader('Date', `${d.getFullYear()}.${z(d.getMonth() + 1)}.${z(d.getDate())}`);
@@ -314,6 +324,25 @@ function tryMove(from, to, promotion) {
   S.game.move({ from, to, promotion }); played(); botTurn(); return true;
 }
 const myTurn = () => S.mode === 'play' && !S.think && !S.promo && S.ply === hist.length && S.game.turn() === S.me;
+{ // botão direito: arrastar desenha uma seta, clicar marca a casa, repetir apaga; o botão esquerdo limpa tudo
+  let quiet = false;
+  const at = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('#board [data-s]')?.dataset.s;
+  $('board').addEventListener('contextmenu', e => e.preventDefault());
+  $('board').addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button === 2) { const s = at(e); if (s) sketch = { from: s, to: s }; }
+    else if (e.button === 0) { sketch = null; if (notes.delete(fenAt(S.ply))) redrawArrows(); }
+  });
+  addEventListener('pointermove', e => { if (!sketch) return; const s = at(e) ?? null; if (s !== sketch.to) { sketch.to = s; redrawArrows(); } });
+  addEventListener('pointerup', e => {
+    if (!sketch || e.button !== 2) return;
+    const { from, to } = sketch, fen = fenAt(S.ply); sketch = null; quiet = true; setTimeout(() => quiet = false, 80);
+    if (to) { const id = from === to ? from : from + to, set = notes.get(fen) ?? new Set(); if (!set.delete(id)) set.add(id); notes.set(fen, set); }
+    redrawArrows();
+  });
+  // no Windows o menu abre ao soltar o botão: soltar fora do tabuleiro não pode abrir o menu do navegador
+  addEventListener('contextmenu', e => { if (sketch || quiet) e.preventDefault(); });
+  addEventListener('pointercancel', () => { if (sketch) { sketch = null; redrawArrows(); } });
+}
 let drag = null;
 $('board').addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-s]'); if (!b || !myTurn() || e.button) return;
