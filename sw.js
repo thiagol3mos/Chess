@@ -1,5 +1,5 @@
 // Guarda o app para funcionar sem internet. Mude a versão a cada atualização.
-const V = 'chess-v2';
+const V = 'chess-v3';
 const FILES = ["./", "index.html", "engine.js", "chess.js", "pieces.js", "temas.js", "stockfish-18-lite-single.js", "motor.js", "motor/stockfish.wasm.parte1", "motor/stockfish.wasm.parte2", "motor/stockfish.wasm.parte3", "manifest.webmanifest", "icon-192.png", "temas/marmore.webp", "temas/marmore-tab.webp", "temas/rose.webp", "temas/rose-tab.webp", "temas/lapis.webp", "temas/lapis-tab.webp", "temas/travertino.webp", "temas/travertino-tab.webp", "temas/jade.webp", "temas/jade-tab.webp", "temas/marchetaria.webp", "temas/marchetaria-tab.webp", "temas/deco.webp", "temas/deco-tab.webp", "temas/vitral.webp", "temas/vitral-tab.webp", "temas/steampunk.webp", "temas/steampunk-tab.webp", "temas/neon.webp", "temas/neon-tab.webp", "temas/floresta.webp", "temas/floresta-tab.webp", "temas/abissal.webp", "temas/abissal-tab.webp", "temas/solelua.webp", "temas/solelua-tab.webp", "temas/azulejo.webp", "temas/azulejo-tab.webp"];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V && x.startsWith('chess-')).map(x => caches.delete(x)))).then(() => self.clients.claim())));

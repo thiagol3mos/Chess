@@ -11,7 +11,8 @@
 :root{color-scheme:dark;--bg:#292d28;--deep:#1c1f1b;--lift:#3b4239;--line:#5a6555;--ink:#f7f7ef;--soft:#c5ccbb;--sun:#ffd23f;--lt:#f1f1de;--dk:#6d9654;--ltl:#f6ea72;--dkl:#bccb3f;
 --best:#6fe0d0;--good:#c5ccbb;--inacc:#ffd23f;--mistake:#ff9a4d;--blunder:#ff6b78}
 :root[data-board=rosa]{--bg:#3d0f29;--deep:#2b081c;--lift:#561a3b;--line:#7d3a5d;--ink:#fff1f3;--soft:#e3b9c8;--lt:#f6dfe0;--dk:#b85f7c;--ltl:#f5cf62;--dkl:#dba23a;--good:#e3b9c8}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;touch-action:manipulation} /* sem zoom no toque duplo; a pinça continua */
+button{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
 h1,h2{font-family:Bitter,Georgia,serif;font-weight:800;line-height:1.1;margin:0}
